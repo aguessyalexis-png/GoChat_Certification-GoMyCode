@@ -8,113 +8,46 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// Création d'un salon de discussion insertion du middleware
-router.post("/salons", authMiddleware, async (req, res) => {
+// Récupérer les salons accessibles à l'utilisateur connecté
+router.get("/salons", authMiddleware, async (req, res) => {
   try {
-    const { type, groupId, participantId, title } = req.body;
+    // Récupérer les groupes auxquels appartient l'utilisateur
+    const memberships = await GroupMember.find({
+      userId: req.userId,
+      status: "active",
+    }).select("groupId");
 
-    // Vérification du type de salon
-    if (!["direct", "group"].includes(type)) {
-      return res.status(400).json({
-        message: "Type de salon invalide.",
-      });
-    }
+    const groupIds = memberships.map((membership) => membership.groupId);
 
-    let salonData = {
-      type,
-      createdBy: req.userId,
-      title,
-    };
+    // Récupérer les conversations accessibles
+    const conversations = await Conversation.find({
+      $or: [
+        {
+          type: "direct",
+          participants: req.userId,
+        },
+        {
+          type: "group",
+          groupId: { $in: groupIds },
+        },
+      ],
+    })
+      .populate("createdBy", "name email avatar")
+      .populate("participants", "name email avatar")
+      .populate("groupId", "name")
+      .sort({ updatedAt: -1 });
 
-    // Création d'un salon de groupe
-    if (type === "group") {
-      if (!groupId) {
-        return res.status(400).json({
-          message: "L'identifiant du groupe est obligatoire.",
-        });
-      }
-
-      const membre = await GroupMember.findOne({
-        groupId,
-        userId: req.userId,
-        status: "active",
-      });
-
-      if (!membre) {
-        return res.status(403).json({
-          message: "Vous n'êtes pas membre de ce groupe.",
-        });
-      }
-
-      salonData.groupId = groupId;
-    }
-
-    // Création d'une conversation privée
-    if (type === "direct") {
-      if (!participantId) {
-        return res.status(400).json({
-          message: "Le destinataire est obligatoire.",
-        });
-      }
-
-      if (participantId === req.userId.toString()) {
-        return res.status(400).json({
-          message: "Vous ne pouvez pas créer une conversation avec vous-même.",
-        });
-      }
-      if (!mongoose.Types.ObjectId.isValid(participantId)) {
-        return res.status(400).json({
-          message: "Identifiant du destinataire invalide.",
-        });
-      }
-
-      //    Bloc permettant d'éviter les doublons
-      const participant = await User.findById(participantId);
-
-      if (!participant || !participant.isActive) {
-        return res.status(404).json({
-          message: "Utilisateur introuvable ou inactif.",
-        });
-      }
-
-      salonData.participants = [req.userId, participantId];
-    }
-    const salonExistant = await Conversation.findOne({
-      type: "direct",
-      participants: {
-        $all: [req.userId, participantId],
-        $size: 2,
-      },
-    });
-
-    if (salonExistant) {
-      return res.status(200).json({
-        message: "Cette conversation existe déjà.",
-        salon: salonExistant,
-      });
-    }
-    //Création d'une nouvelle conversation
-    const nouveauSalon = await Conversation.create(salonData);
-
-    return res.status(201).json({
-      message: "Salon créé avec succès.",
-      salon: nouveauSalon,
+    return res.status(200).json({
+      message: "Liste des conversations récupérée avec succès.",
+      total: conversations.length,
+      conversations,
     });
   } catch (error) {
-    console.error("Erreur lors de la création du salon :", error);
+    console.error("Erreur lors de la récupération des conversations :", error);
 
     return res.status(500).json({
-      message: "Erreur lors de la création du salon.",
+      message: "Erreur lors de la récupération des conversations.",
     });
   }
 });
-
-// Route protégée pour tester l'authentification
-router.get("/", authMiddleware, (req, res) => {
-  res.status(200).json({
-    message: "Bienvenue dans tes conversations !",
-    userId: req.userId
-  });
-});
-
 module.exports = router;

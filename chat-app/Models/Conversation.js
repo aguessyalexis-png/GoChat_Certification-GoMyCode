@@ -1,45 +1,71 @@
 //représente un espace d'échange entre deux utilisateurs ou plusieurs membres d'un groupe
 
+
 const mongoose = require("mongoose");
 
 const conversationSchema = new mongoose.Schema(
   {
-    type: {
+    organizationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Organization",
+      required: true,
+    },
+
+    scope: {
       type: String,
-      enum: ["direct", "group"],
-      required: true
+      enum: ["organization", "group"],
+      default: "organization",
+      required: true,
+    },
+
+    groupId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Group",
+      default: null,
+    },
+
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    description: {
+      type: String,
+      default: "",
+      trim: true,
     },
 
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true
+      required: true,
     },
 
-    participants: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User"
-      }
-    ],
-
-    groupId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Group",
-      default: null
-    },
-
-    title: {
+    accessMode: {
       type: String,
-      trim: true,
-      default: null
-    }
+      enum: ["open", "approval"],
+      default: "open",
+      required: true,
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
   },
-  {
-    timestamps: true
-  }
+  { timestamps: true },
 );
 
-const Conversation = mongoose.model("Conversation", conversationSchema);
+// Éviter les salons portant le même nom dans une entreprise
+conversationSchema.index(
+  { organizationId: 1, title: 1 },
+  { unique: true }
+);
+
+const Conversation = mongoose.model(
+  "Conversation",
+  conversationSchema
+);
 
 module.exports = Conversation;

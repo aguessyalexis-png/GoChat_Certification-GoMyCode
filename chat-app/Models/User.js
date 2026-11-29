@@ -34,11 +34,16 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true
-    }
+    },
+
+  isOnline: {
+  type: Boolean,
+  default: false,
+    },
   },
   {
     timestamps: true
-  }
+  },
 );
 
 const User = mongoose.model("User", userSchema);
