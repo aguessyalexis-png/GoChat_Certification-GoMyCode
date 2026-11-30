@@ -1,6 +1,5 @@
 //représente un espace d'échange entre deux utilisateurs ou plusieurs membres d'un groupe
 
-
 const mongoose = require("mongoose");
 
 const conversationSchema = new mongoose.Schema(
@@ -13,9 +12,15 @@ const conversationSchema = new mongoose.Schema(
 
     scope: {
       type: String,
-      enum: ["organization", "group"],
+      enum: ["organization", "group", "private"],
       default: "organization",
       required: true,
+    },
+
+    // Identifiant unique d'une discussion privée
+    privateKey: {
+      type: String,
+      default: null,
     },
 
     groupId: {
@@ -58,14 +63,29 @@ const conversationSchema = new mongoose.Schema(
 );
 
 // Éviter les salons portant le même nom dans une entreprise
+// Unicité des noms des salons classiques
 conversationSchema.index(
   { organizationId: 1, title: 1 },
-  { unique: true }
+  {
+    unique: true,
+    partialFilterExpression: {
+      scope: { $in: ["organization", "group"] },
+    },
+  },
 );
 
-const Conversation = mongoose.model(
-  "Conversation",
-  conversationSchema
+// Une seule discussion privée par paire d'utilisateurs et par organisation.
+
+conversationSchema.index(
+  { organizationId: 1, privateKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      scope: "private",
+    },
+  },
 );
+
+const Conversation = mongoose.model("Conversation", conversationSchema);
 
 module.exports = Conversation;

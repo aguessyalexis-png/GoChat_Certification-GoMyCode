@@ -1,4 +1,3 @@
-
 const express = require("express");
 const mongoose = require("mongoose");
 
@@ -62,6 +61,157 @@ const checkConversationAdmin = async (conversationId, userId) => {
 
 // Vérifier les doublons MongoDB
 const isDuplicateError = (error) => error.code === 11000;
+
+// =====================================================
+// 0. CRÉER OU RÉCUPÉRER UNE DISCUSSION PRIVÉE
+// POST /api/conversations/private/:userId
+// =====================================================
+
+router.post("/private/:userId", authMiddleware, async (req, res) => {
+  try {
+    const { userId: targetUserId } = req.params;
+    const { organizationId } = req.body;
+    const currentUserId = String(req.userId);
+
+    // 1. Vérifier les identifiants
+    if (!isValidId(targetUserId) || !isValidId(organizationId)) {
+      return res.status(400).json({
+        message: "Identifiant de l'utilisateur ou de l'entreprise invalide."
+      });
+    }
+
+    // 2. Empêcher une discussion avec soi-même
+    if (currentUserId === String(targetUserId)) {
+      return res.status(400).json({
+        message: "Vous ne pouvez pas créer une discussion avec vous-même."
+      });
+    }
+
+    // 3. Vérifier que l'entreprise existe et est active
+    const organization = await getActiveOrganization(organizationId);
+
+    if (!organization) {
+      return res.status(404).json({
+        message: "Entreprise introuvable ou inactive."
+      });
+    }
+
+    // 4. Vérifier l'appartenance active des deux utilisateurs
+    const [currentMembership, targetMembership] = await Promise.all([
+      checkOrganizationMembership(organizationId, currentUserId),
+      OrganizationMember.findOne({
+        organizationId,
+        userId: targetUserId,
+        status: "active"
+      }).populate("userId", "isActive")
+    ]);
+
+    if (!currentMembership || !targetMembership) {
+      return res.status(403).json({
+        message: "Les deux utilisateurs doivent être membres actifs de cette entreprise."
+      });
+    }
+
+    // Vérifier que le compte du destinataire est actif
+    if (!targetMembership.userId || !targetMembership.userId.isActive) {
+      return res.status(403).json({
+        message: "Cet utilisateur n'est pas disponible."
+      });
+    }
+
+    // 5. Construire une clé identique quel que soit l'ordre des utilisateurs
+    const participants = [currentUserId, String(targetUserId)].sort();
+    const privateKey = participants.join("_");
+
+    // 6. Rechercher une conversation privée existante
+    let conversation = await Conversation.findOne({
+      organizationId,
+      scope: "private",
+      privateKey
+    });
+
+    let created = false;
+
+    // 7. Créer la conversation si elle n'existe pas
+    if (!conversation) {
+      try {
+        conversation = await Conversation.create({
+          organizationId,
+          scope: "private",
+          privateKey,
+          groupId: null,
+          title: "Discussion privée",
+          description: "",
+          createdBy: currentUserId,
+          accessMode: "open",
+          isActive: true
+        });
+
+        created = true;
+      } catch (error) {
+        // Une autre requête a éventuellement créé la même conversation
+        if (!isDuplicateError(error)) {
+          throw error;
+        }
+
+        conversation = await Conversation.findOne({
+          organizationId,
+          scope: "private",
+          privateKey
+        });
+      }
+    }
+
+    if (!conversation) {
+      throw new Error("Impossible de récupérer la conversation privée.");
+    }
+
+    if (!conversation.isActive) {
+      return res.status(403).json({
+        message: "Cette discussion privée est inactive."
+      });
+    }
+
+    // 8. Garantir l'adhésion active des deux utilisateurs
+    const joinedAt = new Date();
+
+    await Promise.all(
+      participants.map((participantId) =>
+        ConversationMember.updateOne(
+          {
+            conversationId: conversation._id,
+            userId: participantId
+          },
+          {
+            $set: {
+              status: "active",
+              joinedAt
+            },
+            $setOnInsert: {
+              role: "member"
+            }
+          },
+          { upsert: true }
+        )
+      )
+    );
+
+    // 9. Retourner la conversation
+    return res.status(created ? 201 : 200).json({
+      message: created
+        ? "Discussion privée créée avec succès."
+        : "Discussion privée récupérée avec succès.",
+      created,
+      conversation
+    });
+  } catch (error) {
+    console.error("Erreur création/récupération discussion privée :", error);
+
+    return res.status(500).json({
+      message: "Impossible d'ouvrir la discussion privée."
+    });
+  }
+});
 
 // =====================================================
 // 1. CRÉER UN SALON AVEC SÉLECTION DES PARTICIPANTS
@@ -143,9 +293,7 @@ router.post("/", authMiddleware, async (req, res) => {
       });
     }
 
-    // 7. Vérifier que le créateur est membre actif de l'entreprise.
-    // L'administrateur de l'entreprise est également concerné puisqu'il
-    // possède lui aussi une adhésion active.
+    // 7. Vérifier que le créateur est membre actif de l'entreprise
     const organizationMembership = await checkOrganizationMembership(
       organizationId,
       req.userId
@@ -261,7 +409,6 @@ router.post("/", authMiddleware, async (req, res) => {
     }
 
     // Supprimer le salon si son enregistrement a échoué
-    // après sa création
     if (conversation) {
       await Conversation.findByIdAndDelete(conversation._id);
     }
@@ -277,7 +424,6 @@ router.post("/", authMiddleware, async (req, res) => {
     });
   }
 });
-
 // =====================================================
 // 2. RÉCUPÉRER LES SALONS DISPONIBLES
 // GET /api/conversations/available/:organizationId
@@ -328,9 +474,10 @@ router.get(
         (membership) => membership.conversationId
       );
 
-      // Récupérer les salons disponibles
+      // Récupérer uniquement les salons classiques
       const conversations = await Conversation.find({
         organizationId,
+        scope: { $in: ["organization", "group"] },
         isActive: true,
         _id: { $nin: excludedIds }
       })
@@ -398,6 +545,7 @@ router.get(
         path: "conversationId",
         match: {
           organizationId,
+          scope: { $in: ["organization", "group"] },
           isActive: true
         },
         populate: {
@@ -465,9 +613,10 @@ router.get(
         });
       }
 
-      // Récupérer les salons actifs de l'entreprise
+      // Récupérer uniquement les salons classiques de l'entreprise
       const conversations = await Conversation.find({
         organizationId,
+        scope: { $in: ["organization", "group"] },
         isActive: true
       }).select("_id title accessMode");
 
@@ -504,7 +653,6 @@ router.get(
     }
   }
 );
-
 // -----------------------------------------------------
 // 4.2 DEMANDES REÇUES POUR UN SALON PRÉCIS
 // GET /api/conversations/:conversationId/requests
@@ -527,6 +675,7 @@ router.get(
 
       const conversation = await Conversation.findOne({
         _id: conversationId,
+        scope: { $in: ["organization", "group"] },
         isActive: true
       });
 
@@ -607,6 +756,7 @@ router.patch(
 
       const conversation = await Conversation.findOne({
         _id: conversationId,
+        scope: { $in: ["organization", "group"] },
         isActive: true
       });
 
@@ -774,7 +924,6 @@ router.get("/:conversationId/members", authMiddleware, async (req, res) => {
     });
   }
 });
-
 // =====================================================
 // 6. REJOINDRE UN SALON
 // POST /api/conversations/:conversationId/join
@@ -795,6 +944,7 @@ router.post(
 
       const conversation = await Conversation.findOne({
         _id: conversationId,
+        scope: { $in: ["organization", "group"] },
         isActive: true
       });
 
@@ -918,6 +1068,7 @@ router.delete(
 
       const conversation = await Conversation.findOne({
         _id: conversationId,
+        scope: { $in: ["organization", "group"] },
         isActive: true
       });
 

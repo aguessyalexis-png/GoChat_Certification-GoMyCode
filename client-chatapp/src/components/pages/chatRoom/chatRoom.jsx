@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -11,6 +10,8 @@ import {
   Nav,
 } from "react-bootstrap";
 
+import { connectSocket } from "../../../Services/socketService";
+
 import {
   getMyConversations,
   getAvailableConversations,
@@ -20,6 +21,7 @@ import {
   getOrganizationConversationRequests,
   getConversationRequests,
   respondToConversationRequest,
+  getOrCreatePrivateConversation,
 } from "../../../Services/conversationService";
 
 import {
@@ -40,7 +42,10 @@ function ChatRoom() {
 
   const organizationFromHome = location.state || {};
 
-  // Utilisateur connecté
+  // ==========================================
+  // UTILISATEUR CONNECTÉ
+  // ==========================================
+
   const [currentUserId] = useState(() => {
     try {
       const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -50,7 +55,10 @@ function ChatRoom() {
     }
   });
 
-  // États principaux
+  // ==========================================
+  // ÉTATS PRINCIPAUX
+  // ==========================================
+
   const [organizationId, setOrganizationId] = useState(
     organizationFromHome.organizationId || ""
   );
@@ -71,7 +79,13 @@ function ChatRoom() {
 
   const [selectedConversation, setSelectedConversation] = useState(null);
 
-  const [activeSection, setActiveSection] = useState("mine");
+  // Discussions privées créées ou ouvertes pendant la session.
+  const [privateConversations, setPrivateConversations] = useState([]);
+  const [selectedPrivateConversation, setSelectedPrivateConversation] =
+    useState(null);
+  const [privateLoading, setPrivateLoading] = useState(false);
+
+  const [activeSection, setActiveSection] = useState("private");
 
   const [loading, setLoading] = useState(false);
   const [loadingMembers, setLoadingMembers] = useState(false);
@@ -80,9 +94,18 @@ function ChatRoom() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Changement d'organisation
+  // Présence organisée par organisation :
+  // { organizationId: [userId1, userId2] }
+  const [presenceByOrganization, setPresenceByOrganization] = useState({});
+
+  // ==========================================
+  // CHANGEMENT D'ORGANISATION
+  // ==========================================
+
   const handleOrganizationChange = useCallback((organization) => {
-    setOrganizationId(organization?.organizationId || "");
+    const nextOrganizationId = organization?.organizationId || "";
+
+    setOrganizationId(nextOrganizationId);
     setCurrentUserRole(organization?.role || "");
 
     setConversations([]);
@@ -95,12 +118,119 @@ function ChatRoom() {
     setReceivedConversationRequests([]);
 
     setSelectedConversation(null);
+    setPrivateConversations([]);
+    setSelectedPrivateConversation(null);
+
     setError("");
     setSuccess("");
     setActiveSection("mine");
   }, []);
 
-  // Chargement des salons de l'utilisateur
+  // ==========================================
+  // PRÉSENCE EN TEMPS RÉEL SOCKET.IO
+  // ==========================================
+
+  useEffect(() => {
+    if (!organizationId) return;
+
+    let socket;
+
+    const handleConnectionReady = (data) => {
+      const organizations = data.onlineUsersByOrganization || [];
+
+      setPresenceByOrganization((previous) => {
+        const updated = { ...previous };
+
+        organizations.forEach((organization) => {
+          updated[organization.organizationId] = (
+            organization.users || []
+          ).map((user) => user.id);
+        });
+
+        return updated;
+      });
+    };
+
+    const handlePresenceUpdate = (data) => {
+      if (!data.organizationId) return;
+
+      setPresenceByOrganization((previous) => ({
+        ...previous,
+        [data.organizationId]: (data.users || []).map(
+          (user) => user.id
+        ),
+      }));
+    };
+
+    const handleUserOnline = (user) => {
+      if (!user.organizationId || !user.id) return;
+
+      setPresenceByOrganization((previous) => {
+        const current = previous[user.organizationId] || [];
+
+        if (current.includes(user.id)) {
+          return previous;
+        }
+
+        return {
+          ...previous,
+          [user.organizationId]: [...current, user.id],
+        };
+      });
+    };
+
+    const handleUserOffline = (user) => {
+      if (!user.organizationId || !user.id) return;
+
+      setPresenceByOrganization((previous) => ({
+        ...previous,
+        [user.organizationId]: (
+          previous[user.organizationId] || []
+        ).filter((id) => id !== user.id),
+      }));
+    };
+
+    const handleSocketError = (err) => {
+      console.error(
+        "Erreur de connexion Socket.IO :",
+        err.message
+      );
+    };
+
+    try {
+      socket = connectSocket();
+
+      socket.on("connection:ready", handleConnectionReady);
+      socket.on("presence:update", handlePresenceUpdate);
+      socket.on("user:online", handleUserOnline);
+      socket.on("user:offline", handleUserOffline);
+      socket.on("connect_error", handleSocketError);
+
+      if (socket.connected) {
+        socket.emit("presence:request");
+      }
+    } catch (err) {
+      console.error(
+        "Impossible de connecter Socket.IO :",
+        err.message
+      );
+    }
+
+    return () => {
+      if (socket) {
+        socket.off("connection:ready", handleConnectionReady);
+        socket.off("presence:update", handlePresenceUpdate);
+        socket.off("user:online", handleUserOnline);
+        socket.off("user:offline", handleUserOffline);
+        socket.off("connect_error", handleSocketError);
+      }
+    };
+  }, [organizationId]);
+
+  // ==========================================
+  // CHARGEMENT DES SALONS DE L'UTILISATEUR
+  // ==========================================
+
   const loadMyConversations = useCallback(async () => {
     if (!organizationId) return;
 
@@ -129,7 +259,10 @@ function ChatRoom() {
     );
   }, [organizationId]);
 
-  // Chargement des salons disponibles
+  // ==========================================
+  // CHARGEMENT DES SALONS DISPONIBLES
+  // ==========================================
+
   const loadAvailableConversations = useCallback(async () => {
     if (!organizationId) return;
 
@@ -137,7 +270,10 @@ function ChatRoom() {
     setAvailableConversations(data.conversations || []);
   }, [organizationId]);
 
-  // Chargement des membres
+  // ==========================================
+  // CHARGEMENT DES MEMBRES
+  // ==========================================
+
   const loadOrganizationMembers = useCallback(async () => {
     if (!organizationId) return;
 
@@ -159,37 +295,45 @@ function ChatRoom() {
     }
   }, [organizationId]);
 
-  // Chargement des demandes
+  // ==========================================
+  // CHARGEMENT DES DEMANDES
+  // ==========================================
+
   const loadRequests = useCallback(async () => {
     if (!organizationId) return;
 
-    // Demandes d'adhésion à l'organisation envoyées par l'utilisateur
     const organizationsData = await getMyOrganizations();
 
-    const pendingOrganizations = (organizationsData.organizations || [])
-      .filter((membership) => {
-        const org = membership.organizationId;
-        const id = typeof org === "object" ? org?._id : org;
-        return membership.status === "pending" && id === organizationId;
-      });
+    const pendingOrganizations = (
+      organizationsData.organizations || []
+    ).filter((membership) => {
+      const org = membership.organizationId;
+      const id = typeof org === "object" ? org?._id : org;
+
+      return (
+        membership.status === "pending" &&
+        id === organizationId
+      );
+    });
 
     setSentOrganizationRequests(pendingOrganizations);
 
-    // Demandes d'adhésion à l'organisation reçues
     if (currentUserRole === "admin") {
       const orgRequests = await getOrganizationRequests(organizationId);
-      setReceivedOrganizationRequests(orgRequests.requests || []);
 
-      // L'administrateur voit toutes les demandes de salons
-      const roomRequests = await getOrganizationConversationRequests(
-        organizationId
+      setReceivedOrganizationRequests(
+        orgRequests.requests || []
       );
 
-      setReceivedConversationRequests(roomRequests.requests || []);
+      const roomRequests =
+        await getOrganizationConversationRequests(organizationId);
+
+      setReceivedConversationRequests(
+        roomRequests.requests || []
+      );
     } else {
       setReceivedOrganizationRequests([]);
 
-      // Un administrateur de salon voit les demandes de ses salons
       const mine = await getMyConversations(organizationId);
 
       const adminRooms = (mine.conversations || []).filter(
@@ -205,13 +349,18 @@ function ChatRoom() {
         )
       );
 
-      const requests = results.flatMap((result) => result.requests || []);
+      const requests = results.flatMap(
+        (result) => result.requests || []
+      );
 
       setReceivedConversationRequests(requests);
     }
   }, [organizationId, currentUserRole]);
 
-  // Chargement général à chaque changement d'organisation
+  // ==========================================
+  // CHARGEMENT GÉNÉRAL
+  // ==========================================
+
   useEffect(() => {
     if (!organizationId) return;
 
@@ -230,10 +379,14 @@ function ChatRoom() {
         ]);
       } catch (err) {
         if (!cancelled) {
-          setError(err.message || "Erreur de chargement de l'espace.");
+          setError(
+            err.message || "Erreur de chargement de l'espace."
+          );
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
@@ -251,7 +404,10 @@ function ChatRoom() {
     loadRequests,
   ]);
 
-  // Création d'un salon
+  // ==========================================
+  // CRÉATION D'UN SALON
+  // ==========================================
+
   const handleCreateRoom = async (newRoom) => {
     try {
       setError("");
@@ -265,7 +421,9 @@ function ChatRoom() {
       const createdRoom = data.conversation;
 
       if (!createdRoom?._id) {
-        throw new Error("Le serveur n'a pas retourné le salon créé.");
+        throw new Error(
+          "Le serveur n'a pas retourné le salon créé."
+        );
       }
 
       await loadMyConversations();
@@ -279,7 +437,77 @@ function ChatRoom() {
     }
   };
 
-  // Rejoindre un salon disponible
+  // ==========================================
+  // OUVRIR OU CRÉER UNE DISCUSSION PRIVÉE
+  // ==========================================
+
+  const handleOpenPrivateDiscussion = async (member) => {
+    const targetUserId = member?.userId?._id || member?._id;
+
+    if (!targetUserId || !organizationId) {
+      setError("Impossible d'identifier le membre sélectionné.");
+      return;
+    }
+
+    if (targetUserId === currentUserId) {
+      setError("Vous ne pouvez pas ouvrir une discussion avec vous-même.");
+      return;
+    }
+
+    try {
+      setPrivateLoading(true);
+      setError("");
+      setSuccess("");
+
+      const data = await getOrCreatePrivateConversation(
+        targetUserId,
+        organizationId
+      );
+
+      const privateConversation = data.conversation;
+
+      if (!privateConversation?._id) {
+        throw new Error(
+          "Le serveur n'a pas retourné la discussion privée."
+        );
+      }
+
+      setPrivateConversations((previous) => {
+        const alreadyExists = previous.some(
+          (item) => item._id === privateConversation._id
+        );
+
+        return alreadyExists
+          ? previous.map((item) =>
+              item._id === privateConversation._id
+                ? privateConversation
+                : item
+            )
+          : [privateConversation, ...previous];
+      });
+
+      setSelectedPrivateConversation(privateConversation);
+      setSelectedConversation(null);
+      setActiveSection("private");
+
+      setSuccess(
+        data.created
+          ? "Votre espace de discussion privée a été créé."
+          : "Votre espace de discussion privée est disponible."
+      );
+    } catch (err) {
+      setError(
+        err.message || "Impossible d'ouvrir la discussion privée."
+      );
+    } finally {
+      setPrivateLoading(false);
+    }
+  };
+
+  // ==========================================
+  // REJOINDRE UN SALON
+  // ==========================================
+
   const handleJoinConversation = async (conversationId) => {
     try {
       setActionLoading(true);
@@ -291,17 +519,26 @@ function ChatRoom() {
       await loadMyConversations();
       await loadAvailableConversations();
 
-      setSuccess(data.message || "Votre demande a été enregistrée.");
+      setSuccess(
+        data.message || "Votre demande a été enregistrée."
+      );
     } catch (err) {
-      setError(err.message || "Impossible de rejoindre ce salon.");
+      setError(
+        err.message || "Impossible de rejoindre ce salon."
+      );
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Quitter un salon
+  // ==========================================
+  // QUITTER UN SALON
+  // ==========================================
+
   const handleLeaveConversation = async (conversationId) => {
-    if (!window.confirm("Voulez-vous vraiment quitter ce salon ?")) return;
+    if (!window.confirm("Voulez-vous vraiment quitter ce salon ?")) {
+      return;
+    }
 
     try {
       setActionLoading(true);
@@ -316,23 +553,32 @@ function ChatRoom() {
 
       setSuccess(data.message || "Vous avez quitté le salon.");
     } catch (err) {
-      setError(err.message || "Impossible de quitter ce salon.");
+      setError(
+        err.message || "Impossible de quitter ce salon."
+      );
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Traiter une demande d'adhésion à une organisation
-  
-const handleOrganizationRequest = async (userId, decision) => {
+  // ==========================================
+  // TRAITER UNE DEMANDE D'ORGANISATION
+  // ==========================================
+
+  const handleOrganizationRequest = async (userId, decision) => {
     try {
       setActionLoading(true);
       setError("");
       setSuccess("");
 
-      const backendDecision = decision === "accepted" ? "active" : "rejected";
+      const backendDecision =
+        decision === "accepted" ? "active" : "rejected";
 
-      await respondToOrganizationRequest(organizationId, userId, backendDecision);
+      await respondToOrganizationRequest(
+        organizationId,
+        userId,
+        backendDecision
+      );
 
       await loadRequests();
       await loadOrganizationMembers();
@@ -340,16 +586,21 @@ const handleOrganizationRequest = async (userId, decision) => {
       setSuccess(
         decision === "accepted"
           ? "Demande d'adhésion acceptée."
-          : "Demande d'adhésion refusée.",
+          : "Demande d'adhésion refusée."
       );
     } catch (err) {
-      setError(err.message || "Impossible de traiter la demande.");
+      setError(
+        err.message || "Impossible de traiter la demande."
+      );
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Traiter une demande d'adhésion à un salon
+  // ==========================================
+  // TRAITER UNE DEMANDE DE SALON
+  // ==========================================
+
   const handleConversationRequest = async (
     conversationId,
     userId,
@@ -357,6 +608,8 @@ const handleOrganizationRequest = async (userId, decision) => {
   ) => {
     try {
       setActionLoading(true);
+      setError("");
+      setSuccess("");
 
       await respondToConversationRequest(
         conversationId,
@@ -372,17 +625,26 @@ const handleOrganizationRequest = async (userId, decision) => {
           : "Demande au salon refusée."
       );
     } catch (err) {
-      setError(err.message || "Impossible de traiter la demande.");
+      setError(
+        err.message || "Impossible de traiter la demande."
+      );
     } finally {
       setActionLoading(false);
     }
   };
 
+  // ==========================================
+  // RETOUR AUX ORGANISATIONS
+  // ==========================================
+
   const handleBackToOrganizations = () => {
     navigate("/organizations");
   };
 
-  // Affichage d'une demande de salon reçue
+  // ==========================================
+  // AFFICHER UNE DEMANDE DE SALON
+  // ==========================================
+
   const renderConversationRequest = (request) => {
     const user = request.userId;
     const room = request.conversationId;
@@ -406,7 +668,11 @@ const handleOrganizationRequest = async (userId, decision) => {
               variant="success"
               disabled={actionLoading}
               onClick={() =>
-                handleConversationRequest(room._id, user._id, "accepted")
+                handleConversationRequest(
+                  room._id,
+                  user._id,
+                  "accepted"
+                )
               }
             >
               Accepter
@@ -417,7 +683,11 @@ const handleOrganizationRequest = async (userId, decision) => {
               variant="outline-danger"
               disabled={actionLoading}
               onClick={() =>
-                handleConversationRequest(room._id, user._id, "rejected")
+                handleConversationRequest(
+                  room._id,
+                  user._id,
+                  "rejected"
+                )
               }
             >
               Refuser
@@ -428,7 +698,10 @@ const handleOrganizationRequest = async (userId, decision) => {
     );
   };
 
-  // Affichage d'une demande d'organisation reçue
+  // ==========================================
+  // AFFICHER UNE DEMANDE D'ORGANISATION
+  // ==========================================
+
   const renderOrganizationRequest = (request) => {
     const user = request.userId;
 
@@ -471,6 +744,10 @@ const handleOrganizationRequest = async (userId, decision) => {
     );
   };
 
+  // ==========================================
+  // RENDU
+  // ==========================================
+
   return (
     <div className="chat-room-container">
 
@@ -497,7 +774,9 @@ const handleOrganizationRequest = async (userId, decision) => {
       <div className="mb-4">
         <OrganizationSelector
           onOrganizationChange={handleOrganizationChange}
-          initialOrganizationId={organizationFromHome.organizationId || ""}
+          initialOrganizationId={
+            organizationFromHome.organizationId || ""
+          }
         />
       </div>
 
@@ -532,24 +811,42 @@ const handleOrganizationRequest = async (userId, decision) => {
           <Nav
             variant="tabs"
             activeKey={activeSection}
-            onSelect={(key) => setActiveSection(key)}
+            onSelect={(key) => {
+              if (key) {
+                setActiveSection(key);
+                setSelectedConversation(null);
+                setSelectedPrivateConversation(null);
+              }
+            }}
             className="mb-4"
           >
             <Nav.Item>
+              <Nav.Link eventKey="private">
+                💬 Discussions instantanées
+                <Badge bg="primary" className="ms-2">
+                  {privateConversations.length}
+                </Badge>
+              </Nav.Link>
+            </Nav.Item>
+
+            <Nav.Item>
               <Nav.Link eventKey="mine">
-                Mes salons <Badge bg="primary">{conversations.length}</Badge>
+                👥 Mes salons
+                <Badge bg="primary" className="ms-2">
+                  {conversations.length}
+                </Badge>
               </Nav.Link>
             </Nav.Item>
 
             <Nav.Item>
               <Nav.Link eventKey="discover">
-                Découvrir
+                🔎 Découvrir
               </Nav.Link>
             </Nav.Item>
 
             <Nav.Item>
               <Nav.Link eventKey="requests">
-                Mes demandes
+                📩 Mes demandes
                 <Badge bg="warning" text="dark" className="ms-2">
                   {sentOrganizationRequests.length +
                     sentConversationRequests.length +
@@ -561,7 +858,7 @@ const handleOrganizationRequest = async (userId, decision) => {
 
             <Nav.Item>
               <Nav.Link eventKey="members">
-                Membres
+                🧑‍🤝‍🧑 Membres
               </Nav.Link>
             </Nav.Item>
           </Nav>
@@ -569,17 +866,111 @@ const handleOrganizationRequest = async (userId, decision) => {
           {loading ? (
             <div className="text-center p-5">
               <Spinner animation="border" />
-              <p className="text-muted mt-2">Chargement de l'espace...</p>
+              <p className="text-muted mt-2">
+                Chargement de l'espace...
+              </p>
             </div>
           ) : (
             <>
+              {/* DISCUSSIONS INSTANTANÉES */}
+              {activeSection === "private" && (
+                <div className="row g-4">
+                  <div className="col-lg-5">
+                    <Card className="p-3 h-100">
+                      <h5 className="mb-3">
+                        💬 Discussions instantanées
+                      </h5>
+
+                      {privateLoading ? (
+                        <div className="text-center p-4">
+                          <Spinner animation="border" />
+                        </div>
+                      ) : privateConversations.length === 0 ? (
+                        <Alert variant="info">
+                          Aucune discussion privée pour le moment.
+                          <br />
+                          Rendez-vous dans « Membres » pour démarrer
+                          une discussion.
+                        </Alert>
+                      ) : (
+                        privateConversations.map((conversation) => (
+                          <Card
+                            key={conversation._id}
+                            className={`mb-2 ${
+                              selectedPrivateConversation?._id === conversation._id
+                                ? "border-primary"
+                                : ""
+                            }`}
+                          >
+                            <Card.Body
+                              className="d-flex align-items-center gap-2"
+                              role="button"
+                              onClick={() =>
+                                setSelectedPrivateConversation(conversation)
+                              }
+                            >
+                              <div
+                                className="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
+                                style={{
+                                  width: 40,
+                                  height: 40,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                💬
+                              </div>
+
+                              <div>
+                                <strong>Discussion privée</strong>
+                                <div className="text-muted small">
+                                  Espace réservé à deux membres
+                                </div>
+                              </div>
+                            </Card.Body>
+                          </Card>
+                        ))
+                      )}
+                    </Card>
+                  </div>
+
+                  <div className="col-lg-7">
+                    <Card className="p-4 h-100">
+                      {selectedPrivateConversation ? (
+                        <>
+                          <h5>🔒 Discussion privée</h5>
+
+                          <p className="text-muted mb-3">
+                            Votre espace de discussion privée est créé et
+                            accessible.
+                          </p>
+
+                          <Alert variant="secondary" className="mb-0">
+                            L'échange de messages sera ajouté dans une
+                            prochaine étape.
+                          </Alert>
+                        </>
+                      ) : (
+                        <div className="text-center text-muted p-4">
+                          <div className="fs-2 mb-2">💬</div>
+                          <h5>Vos discussions instantanées</h5>
+                          <p className="mb-0">
+                            Sélectionnez une discussion ou rendez-vous dans
+                            « Membres » pour en créer une nouvelle.
+                          </p>
+                        </div>
+                      )}
+                    </Card>
+                  </div>
+                </div>
+              )}
+
               {/* MES SALONS */}
               {activeSection === "mine" && (
                 <div className="row g-4">
                   <div className="col-lg-7">
                     <Card className="p-3 h-100">
                       <h5 className="mb-3">
-                        Mes salons ({conversations.length})
+                        👥 Mes salons ({conversations.length})
                       </h5>
 
                       <ChatRoomList
@@ -591,6 +982,7 @@ const handleOrganizationRequest = async (userId, decision) => {
                         <Card className="mt-3">
                           <Card.Body>
                             <h6>{selectedConversation.title}</h6>
+
                             <p className="text-muted">
                               {selectedConversation.description ||
                                 "Aucune description."}
@@ -601,7 +993,9 @@ const handleOrganizationRequest = async (userId, decision) => {
                               variant="outline-danger"
                               disabled={actionLoading}
                               onClick={() =>
-                                handleLeaveConversation(selectedConversation._id)
+                                handleLeaveConversation(
+                                  selectedConversation._id
+                                )
                               }
                             >
                               Quitter ce salon
@@ -628,7 +1022,8 @@ const handleOrganizationRequest = async (userId, decision) => {
               {/* DÉCOUVRIR */}
               {activeSection === "discover" && (
                 <Card className="p-3">
-                  <h5>Découvrir les salons</h5>
+                  <h5>🔎 Découvrir les salons</h5>
+
                   <p className="text-muted">
                     Rejoignez les salons ouverts aux membres de votre organisation.
                   </p>
@@ -643,10 +1038,18 @@ const handleOrganizationRequest = async (userId, decision) => {
                         <Card.Body className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                           <div>
                             <strong>{room.title}</strong>
+
                             <p className="text-muted small mb-1">
                               {room.description || "Aucune description."}
                             </p>
-                            <Badge bg={room.accessMode === "open" ? "success" : "warning"}>
+
+                            <Badge
+                              bg={
+                                room.accessMode === "open"
+                                  ? "success"
+                                  : "warning"
+                              }
+                            >
                               {room.accessMode === "open"
                                 ? "Accès libre"
                                 : "Après approbation"}
@@ -657,7 +1060,9 @@ const handleOrganizationRequest = async (userId, decision) => {
                             size="sm"
                             variant="primary"
                             disabled={actionLoading}
-                            onClick={() => handleJoinConversation(room._id)}
+                            onClick={() =>
+                              handleJoinConversation(room._id)
+                            }
                           >
                             Rejoindre
                           </Button>
@@ -673,16 +1078,23 @@ const handleOrganizationRequest = async (userId, decision) => {
                 <div className="row g-4">
                   <div className="col-lg-6">
                     <Card className="p-3 h-100">
-                      <h5>Demandes envoyées</h5>
+                      <h5>📩 Demandes envoyées</h5>
 
                       <h6 className="mt-3">Organisations</h6>
+
                       {sentOrganizationRequests.map((request) => (
                         <Card key={request._id} className="mb-2">
                           <Card.Body>
                             <strong>
-                              {request.organizationId?.name || "Organisation"}
+                              {request.organizationId?.name ||
+                                "Organisation"}
                             </strong>
-                            <Badge bg="warning" text="dark" className="ms-2">
+
+                            <Badge
+                              bg="warning"
+                              text="dark"
+                              className="ms-2"
+                            >
                               En attente
                             </Badge>
                           </Card.Body>
@@ -690,11 +1102,19 @@ const handleOrganizationRequest = async (userId, decision) => {
                       ))}
 
                       <h6 className="mt-3">Salons</h6>
+
                       {sentConversationRequests.map((request) => (
                         <Card key={request._id} className="mb-2">
                           <Card.Body>
-                            <strong>{request.conversation?.title}</strong>
-                            <Badge bg="warning" text="dark" className="ms-2">
+                            <strong>
+                              {request.conversation?.title}
+                            </strong>
+
+                            <Badge
+                              bg="warning"
+                              text="dark"
+                              className="ms-2"
+                            >
                               En attente
                             </Badge>
                           </Card.Body>
@@ -712,11 +1132,14 @@ const handleOrganizationRequest = async (userId, decision) => {
 
                   <div className="col-lg-6">
                     <Card className="p-3 h-100">
-                      <h5>Demandes reçues</h5>
+                      <h5>📥 Demandes reçues</h5>
 
                       {currentUserRole === "admin" && (
                         <>
-                          <h6 className="mt-3">Adhésion à l'organisation</h6>
+                          <h6 className="mt-3">
+                            Adhésion à l'organisation
+                          </h6>
+
                           {receivedOrganizationRequests.map(
                             renderOrganizationRequest
                           )}
@@ -724,6 +1147,7 @@ const handleOrganizationRequest = async (userId, decision) => {
                       )}
 
                       <h6 className="mt-3">Adhésion aux salons</h6>
+
                       {receivedConversationRequests.map(
                         renderConversationRequest
                       )}
@@ -739,11 +1163,15 @@ const handleOrganizationRequest = async (userId, decision) => {
                 </div>
               )}
 
-              {/* MEMBRES */}
+              {/* MEMBRES ET PRÉSENCE */}
               {activeSection === "members" && (
                 <OrganizationMembers
                   organizationId={organizationId}
                   currentUserRole={currentUserRole}
+                  onlineUserIds={
+                    presenceByOrganization[organizationId] || []
+                  }
+                  onOpenPrivateDiscussion={handleOpenPrivateDiscussion}
                 />
               )}
             </>

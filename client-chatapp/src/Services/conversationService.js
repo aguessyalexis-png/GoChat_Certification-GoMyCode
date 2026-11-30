@@ -89,6 +89,17 @@ export const createConversation = (conversationData) => {
   });
 };
 
+// Créer ou récupérer une discussion privée
+export const getOrCreatePrivateConversation = (
+  userId,
+  organizationId
+) => {
+  return apiRequest(`/conversations/private/${userId}`, {
+    method: "POST",
+    body: JSON.stringify({ organizationId }),
+  });
+};
+
 // Récupérer les participants d'un salon
 export const getConversationMembers = (conversationId) => {
   return apiRequest(`/conversations/${conversationId}/members`);
