@@ -991,9 +991,14 @@ function ChatRoom() {
   // RENDU
   // ==========================================
 
-  return (
-    <div className="chatroom-page">
-      <div className="chat-room-container">
+  
+return (
+  <div className="chatroom-page">
+    <div className="chat-room-container">
+
+      {/* BLOC SUPÉRIEUR FIXE */}
+      <div className="chatroom-sticky-header">
+
         {/* EN-TÊTE */}
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
           <div>
@@ -1021,78 +1026,93 @@ function ChatRoom() {
           />
         </div>
 
-        {!organizationId ? (
-          <Alert variant="info">Veuillez sélectionner une entreprise.</Alert>
-        ) : (
-          <>
-            {/* MESSAGES */}
-            {error && (
-              <Alert variant="danger" dismissible onClose={() => setError("")}>
-                {error}
-              </Alert>
-            )}
+        {/* NAVIGATION */}
+        {organizationId && (
+          <Nav
+            variant="tabs"
+            activeKey={activeSection}
+            onSelect={(key) => {
+              if (key) {
+                setActiveSection(key);
+                setSelectedConversation(null);
+                setSelectedPrivateConversation(null);
+              }
+            }}
+            className="mb-4"
+          >
+            <Nav.Item>
+              <Nav.Link eventKey="private">
+                💬 Discussions instantanées
+                <Badge bg="primary" className="ms-2">
+                  {privateConversations.length}
+                </Badge>
+              </Nav.Link>
+            </Nav.Item>
 
-            {success && (
-              <Alert
-                variant="success"
-                dismissible
-                onClose={() => setSuccess("")}
-              >
-                {success}
-              </Alert>
-            )}
+            <Nav.Item>
+              <Nav.Link eventKey="mine">
+                👥 Mes salons
+                <Badge bg="primary" className="ms-2">
+                  {conversations.length}
+                </Badge>
+              </Nav.Link>
+            </Nav.Item>
 
-            {/* NAVIGATION */}
-            <Nav
-              variant="tabs"
-              activeKey={activeSection}
-              onSelect={(key) => {
-                if (key) {
-                  setActiveSection(key);
-                  setSelectedConversation(null);
-                  setSelectedPrivateConversation(null);
-                }
-              }}
-              className="mb-4"
+            <Nav.Item>
+              <Nav.Link eventKey="discover">
+                🔎 Découvrir
+              </Nav.Link>
+            </Nav.Item>
+
+            <Nav.Item>
+              <Nav.Link eventKey="requests">
+                📩 Mes demandes
+                <Badge bg="warning" text="dark" className="ms-2">
+                  {sentOrganizationRequests.length +
+                    sentConversationRequests.length +
+                    receivedOrganizationRequests.length +
+                    receivedConversationRequests.length}
+                </Badge>
+              </Nav.Link>
+            </Nav.Item>
+
+            <Nav.Item>
+              <Nav.Link eventKey="members">
+                🧑‍🤝‍🧑 Membres
+              </Nav.Link>
+            </Nav.Item>
+          </Nav>
+        )}
+
+      </div>
+
+      {/* CONTENU DES SECTIONS */}
+      {!organizationId ? (
+        <Alert variant="info">
+          Veuillez sélectionner une entreprise.
+        </Alert>
+      ) : (
+        <>
+          {/* MESSAGES */}
+          {error && (
+            <Alert
+              variant="danger"
+              dismissible
+              onClose={() => setError("")}
             >
-              <Nav.Item>
-                <Nav.Link eventKey="private">
-                  💬 Discussions instantanées
-                  <Badge bg="primary" className="ms-2">
-                    {privateConversations.length}
-                  </Badge>
-                </Nav.Link>
-              </Nav.Item>
+              {error}
+            </Alert>
+          )}
 
-              <Nav.Item>
-                <Nav.Link eventKey="mine">
-                  👥 Mes salons
-                  <Badge bg="primary" className="ms-2">
-                    {conversations.length}
-                  </Badge>
-                </Nav.Link>
-              </Nav.Item>
-
-              <Nav.Item>
-                <Nav.Link eventKey="discover">🔎 Découvrir</Nav.Link>
-              </Nav.Item>
-
-              <Nav.Item>
-                <Nav.Link eventKey="requests">
-                  📩 Mes demandes
-                  <Badge bg="warning" text="dark" className="ms-2">
-                    {sentOrganizationRequests.length +
-                      sentConversationRequests.length +
-                      receivedOrganizationRequests.length +
-                      receivedConversationRequests.length}
-                  </Badge>
-                </Nav.Link>
-              </Nav.Item>
-
-              <Nav.Item>
-                <Nav.Link eventKey="members">🧑‍🤝‍🧑 Membres</Nav.Link>
-              </Nav.Item>
-            </Nav>
+          {success && (
+            <Alert
+              variant="success"
+              dismissible
+              onClose={() => setSuccess("")}
+            >
+              {success}
+            </Alert>
+          )}
 
             {loading ? (
               <div className="text-center p-5">
