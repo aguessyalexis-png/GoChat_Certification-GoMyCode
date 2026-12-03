@@ -283,6 +283,58 @@ router.post(
         membership
       });
 
+
+    // ==========================================
+    // NOTIFIER LES ADMINISTRATEURS
+    // ==========================================
+
+    try {
+      const io = req.app.get("io");
+
+      if (io) {
+        // Récupérer les administrateurs actifs
+        const admins = await OrganizationMember.find({
+          organizationId,
+          role: "admin",
+          status: "active"
+        }).select("userId");
+
+        // Récupérer les informations du demandeur
+        const requester = await User.findById(req.userId)
+          .select("_id name email avatar");
+
+        // Éviter les doublons de destinataires
+        const adminIds = [
+          ...new Set(admins.map((admin) => String(admin.userId)))
+        ];
+
+        // Envoyer une notification à chaque administrateur
+        for (const adminId of adminIds) {
+          io.to(`user:${adminId}`).emit(
+            "organization:request:new",
+            {
+              organizationId: String(organizationId),
+              organizationName: organization.name,
+              requestId: String(membership._id),
+              requester: requester
+                ? {
+                    _id: requester._id,
+                    name: requester.name,
+                    email: requester.email,
+                    avatar: requester.avatar
+                  }
+                : null
+            }
+          );
+        }
+      }
+    } catch (notificationError) {
+      console.error(
+        "Erreur notification demande organisation :",
+        notificationError
+      );
+    }
+
     } catch (error) {
       console.error("Erreur demande adhésion :", error);
 

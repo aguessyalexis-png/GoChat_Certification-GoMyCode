@@ -12,6 +12,7 @@ function ChatRoomList({ conversations, onSelect }) {
           key={conversation._id}
           className="chat-room-card mb-2"
           onClick={() => onSelect(conversation)}
+          style={{ cursor: "pointer" }}
         >
           <Card.Body className="d-flex align-items-center gap-3">
 
@@ -35,6 +36,7 @@ function ChatRoomList({ conversations, onSelect }) {
               </small>
             </div>
 
+            {/* Type de conversation */}
             <Badge
               bg={
                 conversation.type === "direct"
@@ -44,6 +46,13 @@ function ChatRoomList({ conversations, onSelect }) {
             >
               {conversation.type === "direct" ? "Direct" : "Groupe"}
             </Badge>
+
+            {/* Nombre de messages non lus */}
+            {conversation.unreadCount > 0 && (
+              <Badge bg="danger" pill>
+                {conversation.unreadCount}
+              </Badge>
+            )}
 
           </Card.Body>
         </Card>

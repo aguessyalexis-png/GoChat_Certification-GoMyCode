@@ -1,14 +1,7 @@
-
 import React, { useState } from "react";
-import {
-  Form,
-  Button,
-  Alert,
-  Spinner,
-} from "react-bootstrap";
+import { Form, Button, Alert, Spinner } from "react-bootstrap";
 
-import ParticipantSelector from "../../common/participantSelector";
-
+import ParticipantSelector from "./participantSelector";
 
 function CreateChatRoomForm({
   onCreateRoom,
@@ -49,7 +42,6 @@ function CreateChatRoomForm({
       setDescription("");
       setAccessMode("open");
       setSelectedParticipants([]);
-
     } catch (err) {
       setError(err.message || "Impossible de créer le salon.");
     } finally {
@@ -59,14 +51,9 @@ function CreateChatRoomForm({
 
   return (
     <Form onSubmit={handleSubmit} className="create-room-form">
-
       <h5 className="mb-3">Créer un salon</h5>
 
-      {error && (
-        <Alert variant="danger">
-          {error}
-        </Alert>
-      )}
+      {error && <Alert variant="danger">{error}</Alert>}
 
       {/* Nom du salon */}
       <Form.Group className="mb-3">
@@ -107,9 +94,7 @@ function CreateChatRoomForm({
             Accès libre aux membres de l'organisation
           </option>
 
-          <option value="approval">
-            Accès après approbation
-          </option>
+          <option value="approval">Accès après approbation</option>
         </Form.Select>
       </Form.Group>
 
@@ -130,18 +115,13 @@ function CreateChatRoomForm({
       >
         {submitting ? (
           <>
-            <Spinner
-              size="sm"
-              animation="border"
-              className="me-2"
-            />
+            <Spinner size="sm" animation="border" className="me-2" />
             Création...
           </>
         ) : (
           "Créer le salon"
         )}
       </Button>
-
     </Form>
   );
 }

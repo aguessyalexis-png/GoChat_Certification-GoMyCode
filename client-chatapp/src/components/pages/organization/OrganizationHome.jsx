@@ -8,16 +8,33 @@ import {
   Button,
   Spinner,
   Alert,
+  Badge,
 } from "react-bootstrap";
 import { useNavigate, useLocation } from "react-router-dom";
 
-import { getMyOrganizations } from "../../../Services/organizationService";
+import { getMyOrganizations, getOrganizationRequests } from "../../../Services/organizationService";
+
+import {
+  getMyConversations,
+  getMyPrivateConversations,
+  getOrganizationConversationRequests,
+  getConversationRequests,
+} from "../../../Services/conversationService";
+
+import { connectSocket } from "../../../Services/socketService";
+import {
+  playRequestSound,
+  unlockNotificationSound
+} from "../../../Services/notificationSoundService";
+
+import Footer from "../../common/Footer";
 
 function OrganizationHome() {
   const navigate = useNavigate();
   const location = useLocation();
 
   const [organizations, setOrganizations] = useState([]);
+  const [organizationCounters, setOrganizationCounters] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -29,6 +46,204 @@ function OrganizationHome() {
     }
   });
 
+  // ==========================================
+  // NOTIFICATIONS DES NOUVELLES DEMANDES
+  // ==========================================
+
+  useEffect(() => {
+    let socket;
+
+    const handleNewRequest = (request) => {
+      console.log("Nouvelle demande reçue :", request);
+      playRequestSound();
+    };
+
+    try {
+      socket = connectSocket();
+
+      socket.on("organization:request:new", handleNewRequest);
+      socket.on("conversation:request:new", handleNewRequest);
+    } catch (error) {
+      console.error(
+        "Erreur de connexion aux notifications :",
+        error
+      );
+    }
+
+    return () => {
+      if (socket) {
+        socket.off("organization:request:new", handleNewRequest);
+        socket.off("conversation:request:new", handleNewRequest);
+      }
+    };
+  }, []);
+
+  // ==========================================
+// DÉVERROUILLAGE DU SON
+// ==========================================
+
+useEffect(() => {
+  const unlockAudio = () => {
+    unlockNotificationSound();
+  };
+
+  window.addEventListener("pointerdown", unlockAudio, { once: true });
+  window.addEventListener("keydown", unlockAudio, { once: true });
+
+  return () => {
+    window.removeEventListener("pointerdown", unlockAudio);
+    window.removeEventListener("keydown", unlockAudio);
+  };
+}, []);
+
+  // ==========================================
+  // CHARGEMENT DES COMPTEURS PAR ORGANISATION
+  // ==========================================
+
+  const loadOrganizationCounters = async (
+    activeOrganizations,
+    allMemberships
+  ) => {
+    const counters = {};
+
+    await Promise.all(
+      activeOrganizations.map(async (membership) => {
+        const organization =
+          membership.organizationId;
+
+        const organizationId =
+          typeof organization === "object"
+            ? organization?._id
+            : organization;
+
+        const role = membership.role;
+
+        if (!organizationId) return;
+
+        try {
+          // Charger les discussions privées et les salons
+          const [privateData, roomData] = await Promise.all([
+            getMyPrivateConversations(organizationId),
+            getMyConversations(organizationId),
+          ]);
+
+          const privateConversations =
+            privateData.conversations || [];
+
+          const roomMemberships =
+            roomData.conversations || [];
+
+          // ==================================
+          // TOTAL DES MESSAGES NON LUS
+          // ==================================
+
+          const privateUnread = privateConversations.reduce(
+            (total, conversation) =>
+              total + Number(conversation.unreadCount || 0),
+            0
+          );
+
+          const roomUnread = roomMemberships
+            .filter((item) => item.status === "active")
+            .reduce(
+              (total, item) =>
+                total + Number(item.unreadCount || 0),
+              0
+            );
+
+          const unreadMessages = privateUnread + roomUnread;
+
+          // ==================================
+          // DEMANDES EN ATTENTE
+          // ==================================
+
+          // Demandes d'adhésion envoyées
+          const sentOrganizationRequests = allMemberships.filter(
+            (item) => {
+              const org = item.organizationId;
+              const id =
+                typeof org === "object" ? org?._id : org;
+
+              return (
+                item.status === "pending" &&
+                String(id) === String(organizationId)
+              );
+            }
+          );
+
+          // Demandes de salons envoyées
+          const sentRoomRequests = roomMemberships.filter(
+            (item) => item.status === "pending"
+          );
+
+          let receivedOrganizationRequests = [];
+          let receivedRoomRequests = [];
+
+          if (role === "admin") {
+            // Demandes d'adhésion reçues
+            const organizationRequestsData =
+              await getOrganizationRequests(organizationId);
+
+            receivedOrganizationRequests =
+              organizationRequestsData.requests || [];
+
+            // Demandes de salons reçues
+            const roomRequestsData =
+              await getOrganizationConversationRequests(organizationId);
+
+            receivedRoomRequests =
+              roomRequestsData.requests || [];
+          } else {
+            // Pour un membre : demandes reçues dans ses salons administrés
+            const adminRooms = roomMemberships.filter(
+              (item) =>
+                item.status === "active" &&
+                item.role === "admin" &&
+                item.conversation?._id
+            );
+
+            const results = await Promise.all(
+              adminRooms.map((item) =>
+                getConversationRequests(item.conversation._id)
+              )
+            );
+
+            receivedRoomRequests = results.flatMap(
+              (result) => result.requests || []
+            );
+          }
+
+          const totalRequests =
+            sentOrganizationRequests.length +
+            sentRoomRequests.length +
+            receivedOrganizationRequests.length +
+            receivedRoomRequests.length;
+
+          counters[organizationId] = {
+            unreadMessages,
+            totalRequests,
+          };
+        } catch (err) {
+          console.error(
+            `Erreur de chargement des compteurs pour ${organizationId} :`,
+            err
+          );
+
+          counters[organizationId] = {
+            unreadMessages: 0,
+            totalRequests: 0,
+          };
+        }
+      })
+    );
+
+    setOrganizationCounters(counters);
+  };
+
+  // ==========================================
+  // CHARGEMENT DES ENTREPRISES
+  // ==========================================
+
   useEffect(() => {
     let cancelled = false;
 
@@ -36,19 +251,31 @@ function OrganizationHome() {
       try {
         const data = await getMyOrganizations();
 
+        const allMemberships = data.organizations || [];
+
+        const activeOrganizations = allMemberships.filter(
+          (item) => item.status === "active"
+        );
+
         if (!cancelled) {
-          setOrganizations(
-            (data.organizations || []).filter(
-              (item) => item.status === "active"
-            )
-          );
+          setOrganizations(activeOrganizations);
         }
+
+        await loadOrganizationCounters(
+          activeOrganizations,
+          allMemberships
+        );
+
       } catch (err) {
         if (!cancelled) {
-          setError(err.message || "Impossible de charger vos entreprises.");
+          setError(
+            err.message || "Impossible de charger vos entreprises."
+          );
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
@@ -59,11 +286,19 @@ function OrganizationHome() {
     };
   }, []);
 
+  // ==========================================
+  // DÉCONNEXION
+  // ==========================================
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/", { replace: true });
   };
+
+  // ==========================================
+  // RENDU
+  // ==========================================
 
   return (
     <div className="organization-home">
@@ -208,38 +443,90 @@ function OrganizationHome() {
           </Alert>
         ) : (
           <Row className="g-3">
-            {organizations.slice(0, 3).map((membership) => (
-              <Col md={4} key={membership._id}>
-                <Card className="h-100 shadow-sm border-0">
-                  <Card.Body>
-                    <h5>{membership.organizationId.name}</h5>
 
-                    <p className="text-muted small">
-                      Rôle : {membership.role}
-                    </p>
+            {organizations.slice(0, 3).map((membership) => {
+              const organization = membership.organizationId;
 
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        navigate("/chatrooms", {
-                          state: {
-                            organizationId: membership.organizationId._id,
-                            organizationName: membership.organizationId.name,
-                            role: membership.role,
-                          },
-                        })
-                      }
-                    >
-                      Accéder à l'espace
-                    </Button>
-                  </Card.Body>
-                </Card>
-              </Col>
-            ))}
+              const organizationId =
+                typeof organization === "object"
+                  ? organization?._id
+                  : organization;
+
+              const organizationName =
+                typeof organization === "object"
+                  ? organization?.name
+                  : "Entreprise";
+
+              const counters =
+                organizationCounters[organizationId] || {
+                  unreadMessages: 0,
+                  totalRequests: 0,
+                };
+
+              return (
+                <Col md={4} key={membership._id}>
+                  <Card className="h-100 shadow-sm border-0">
+                    <Card.Body>
+
+                      <h5>{organizationName}</h5>
+
+                      <p className="text-muted small mb-3">
+                        Rôle : {membership.role}
+                      </p>
+
+                      {/* COMPTEURS VERTICAUX */}
+                      <div className="d-flex flex-column gap-2 mb-3">
+
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="small">
+                            Messages non lus
+                          </span>
+
+                          <Badge bg="warning" text="dark">
+                            {counters.unreadMessages}
+                          </Badge>
+                        </div>
+
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="small">
+                            Demandes en attente
+                          </span>
+
+                          <Badge bg="info">
+                            {counters.totalRequests}
+                          </Badge>
+
+                        </div>
+
+                      </div>
+
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          navigate("/chatrooms", {
+                            state: {
+                              organizationId,
+                              organizationName,
+                              role: membership.role,
+                            },
+                          })
+                        }
+                      >
+                        Accéder à l'espace
+                      </Button>
+
+                    </Card.Body>
+                  </Card>
+                </Col>
+              );
+            })}
+
           </Row>
         )}
 
       </Container>
+
+      <Footer />
     </div>
   );
 }

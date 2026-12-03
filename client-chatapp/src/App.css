@@ -1,31 +1,155 @@
 
+/* =====================================================
+   1. VARIABLES ET IDENTITÉ VISUELLE GOCHAT
+===================================================== */
+
+:root {
+  --gc-primary: #173b5e;
+  --gc-primary-dark: #102b46;
+  --gc-primary-light: #eaf2f9;
+
+  --gc-green: #16845f;
+  --gc-green-dark: #116c4d;
+  --gc-green-light: #eaf7f0;
+
+  --gc-yellow: #f4c542;
+  --gc-yellow-dark: #d9a91d;
+
+  --gc-background: #f4f7fb;
+  --gc-white: #ffffff;
+  --gc-text: #263445;
+  --gc-muted: #718096;
+  --gc-border: #e2e8f0;
+
+  --gc-radius: 12px;
+  --gc-shadow: 0 4px 18px rgba(16, 43, 70, 0.06);
+  --gc-shadow-hover: 0 8px 24px rgba(16, 43, 70, 0.10);
+}
+
+/* =====================================================
+   2. BASE DE L'APPLICATION
+===================================================== */
+
 * {
   box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: Arial, Helvetica, sans-serif;
-  background: #f3f6fa;
-  color: #1e293b;
+  font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+  background: var(--gc-background);
+  color: var(--gc-text);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+  color: var(--gc-primary-dark);
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+button, input, select, textarea {
+  font-family: 'Plus Jakarta Sans', Arial, sans-serif;
 }
 
 #root {
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 30px 16px;
+  width: 100%;
 }
+
+p {
+  line-height: 1.6;
+}
+
+.text-muted {
+  color: var(--gc-muted) !important;
+}
+
+/* Liens */
+
+a {
+  color: var(--gc-green);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--gc-green-dark);
+}
+
+/* =====================================================
+   3. BOUTONS GLOBAUX
+===================================================== */
+
+.btn {
+  border-radius: 8px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--gc-primary);
+  border-color: var(--gc-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background: var(--gc-primary-dark);
+  border-color: var(--gc-primary-dark);
+}
+
+.btn-success {
+  background: var(--gc-green);
+  border-color: var(--gc-green);
+}
+
+.btn-success:hover,
+.btn-success:focus {
+  background: var(--gc-green-dark);
+  border-color: var(--gc-green-dark);
+}
+
+.btn-outline-primary {
+  color: var(--gc-primary);
+  border-color: var(--gc-primary);
+}
+
+.btn-outline-primary:hover {
+  background: var(--gc-primary);
+  border-color: var(--gc-primary);
+}
+
+.btn-outline-secondary {
+  color: #526273;
+  border-color: #cbd5e1;
+}
+
+.btn-outline-secondary:hover {
+  background: #edf2f7;
+  color: var(--gc-primary-dark);
+  border-color: #aab8c7;
+}
+
+/* =====================================================
+   4. AUTHENTIFICATION
+===================================================== */
 
 .auth-card {
   width: 100%;
   max-width: 460px;
-  background: #ffffff;
+  margin: 40px auto;
   padding: 38px;
-  border-radius: 14px;
-  box-shadow: 0 8px 30px rgba(15, 35, 60, 0.08);
+  background: var(--gc-white);
+  border-radius: 16px;
+  box-shadow: var(--gc-shadow);
+  border: 1px solid var(--gc-border);
 }
 
 .auth-heading {
@@ -40,8 +164,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #102b46;
-  color: #ffffff;
+  background: var(--gc-primary-dark);
+  color: white;
   font-size: 27px;
   font-weight: bold;
   border-radius: 14px;
@@ -49,14 +173,13 @@ body {
 
 .auth-heading h2 {
   font-size: 25px;
-  font-weight: 700;
-  color: #102b46;
+  color: var(--gc-primary-dark);
   margin-bottom: 9px;
 }
 
 .auth-heading p {
   font-size: 14px;
-  color: #718096;
+  color: var(--gc-muted);
   margin: 0;
   line-height: 1.5;
 }
@@ -69,14 +192,14 @@ body {
 
 .auth-card .form-control {
   min-height: 45px;
-  border: 1px solid #dce3eb;
-  border-radius: 7px;
+  border: 1px solid var(--gc-border);
+  border-radius: 8px;
   font-size: 14px;
 }
 
 .auth-card .form-control:focus {
-  border-color: #1c9870;
-  box-shadow: 0 0 0 3px rgba(28, 152, 112, 0.12);
+  border-color: var(--gc-green);
+  box-shadow: 0 0 0 3px rgba(22, 132, 95, 0.12);
 }
 
 .form-row {
@@ -87,14 +210,15 @@ body {
 
 .auth-button {
   min-height: 46px;
-  background: #16845f;
+  background: var(--gc-green);
   border: none;
-  border-radius: 7px;
+  border-radius: 8px;
   font-weight: 600;
+  color: white;
 }
 
 .auth-button:hover {
-  background: #116c4d;
+  background: var(--gc-green-dark);
 }
 
 .auth-button:disabled {
@@ -105,13 +229,12 @@ body {
   margin-top: 25px;
   text-align: center;
   font-size: 13px;
-  color: #718096;
+  color: var(--gc-muted);
 }
 
 .auth-footer a {
-  color: #16845f;
+  color: var(--gc-green);
   font-weight: 600;
-  text-decoration: none;
 }
 
 .auth-footer a:hover {
@@ -121,7 +244,7 @@ body {
 .alert-message {
   padding: 12px 14px;
   margin-bottom: 20px;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 13px;
 }
 
@@ -133,26 +256,197 @@ body {
 
 .alert-message.success {
   color: #176b4b;
-  background: #eaf7f0;
+  background: var(--gc-green-light);
   border: 1px solid #c7e9d5;
 }
 
-@media (max-width: 480px) {
-  .auth-card {
-    padding: 27px 21px;
-  }
-
-  .auth-heading h2 {
-    font-size: 22px;
-  }
-
-  .form-row {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
+/* Informations sur l'adresse email */
+.otp-email-info {
+  text-align: center;
+  margin-bottom: 25px;
+  padding: 15px;
+  background: #f4f7fb;
+  border-radius: 10px;
 }
 
-/* */
+.otp-email-info p {
+  margin-bottom: 6px;
+  color: #718096;
+  font-size: 14px;
+}
+
+.otp-email-info strong {
+  color: #173b5e;
+  overflow-wrap: anywhere;
+}
+
+/* Champ OTP */
+.otp-input {
+  text-align: center;
+  letter-spacing: 12px;
+  font-size: 24px;
+  font-weight: 700;
+  padding: 14px;
+}
+
+/* Actions OTP */
+.otp-actions {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.otp-actions button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+
+/* Lien mot de passe oublié */
+.forgot-password-link {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 22px;
+}
+
+.forgot-password-link a {
+  color: #173b5e;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.forgot-password-link a:hover {
+  color: #16845f;
+  text-decoration: underline;
+}
+
+.otp-email-info {
+  background: #f4f7fb;
+  color: #173b5e;
+  padding: 12px 15px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+
+.otp-input {
+  text-align: center;
+  letter-spacing: 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* =====================================================
+   5. NAVBAR ORGANISATION
+===================================================== */
+
+.organization-home {
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* Barre supérieure bleu marine */
+
+.organization-home > .border-bottom {
+  background: var(--gc-primary-dark);
+  border-bottom: 1px solid var(--gc-primary-dark) !important;
+  box-shadow: 0 3px 12px rgba(16, 43, 70, 0.12);
+}
+
+/* Logo */
+
+.organization-home .brand-icon {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  margin: 0;
+  border-radius: 10px;
+  font-size: 23px;
+  background: var(--gc-primary);
+  color: #ffffff;
+}
+
+.organization-home .border-bottom h4 {
+  color: var(--gc-white);
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+/* Nom utilisateur */
+
+.organization-home .border-bottom .text-muted {
+  font-size: 14px;
+  font-weight: 500;
+  color: #e8eef5 !important;
+}
+
+/* Bouton déconnexion */
+
+.organization-home .border-bottom .btn {
+  min-height: 36px;
+  padding: 7px 13px;
+  font-size: 13px;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.65);
+  border-radius: 7px;
+}
+
+.organization-home .border-bottom .btn:hover {
+  color: var(--gc-primary-dark);
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+/* Contenu de la page Organisation */
+
+.organization-home > .container {
+  max-width: 1150px;
+}
+
+/* =====================================================
+   6. CARTES ET ACTIONS ORGANISATION
+===================================================== */
+
+.organization-home .card,
+.chat-room-container .card {
+  border: 1px solid var(--gc-border) !important;
+  border-radius: var(--gc-radius);
+  box-shadow: var(--gc-shadow);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.organization-home .card:hover {
+  box-shadow: var(--gc-shadow-hover);
+}
+
+.organization-action-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--gc-green-light);
+  color: var(--gc-green);
+  font-size: 22px;
+}
+
+.organization-home .card h5 {
+  color: var(--gc-primary-dark);
+  font-weight: 700;
+}
+
+/* =====================================================
+   7. GALERIE DES AVATARS
+===================================================== */
+
 .avatar-gallery {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -161,14 +455,15 @@ body {
 }
 
 .avatar-item {
-  width: 100%;
+  width: 65px;
+  height: 65px;
   aspect-ratio: 1 / 1;
   border: 3px solid transparent;
   border-radius: 50%;
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.2s ease;
   background: #f1f5f9;
+  transition: all 0.2s ease;
 }
 
 .avatar-item img {
@@ -182,15 +477,8 @@ body {
 }
 
 .avatar-item.selected {
-  border-color: #16845f;
+  border-color: var(--gc-green);
   box-shadow: 0 0 0 3px rgba(22, 132, 95, 0.15);
-}
-
-@media (max-width: 480px) {
-  .avatar-gallery {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-  }
 }
 
 .avatar-selection {
@@ -204,13 +492,13 @@ body {
   height: 48px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid #16845f;
+  border: 2px solid var(--gc-green);
 }
 
 .choose-avatar-link {
   border: none;
   background: none;
-  color: #16845f;
+  color: var(--gc-green);
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
@@ -218,35 +506,15 @@ body {
   padding: 0;
 }
 
-.avatar-gallery {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 15px;
-}
+/* =====================================================
+   8. ESPACE CHATROOM
+===================================================== */
 
-.avatar-item {
-  width: 65px;
-  height: 65px;
-  border-radius: 50%;
-  object-fit: cover;
-  cursor: pointer;
-  border: 3px solid transparent;
-  background: #f1f5f9;
-  transition: 0.2s;
-}
-
-.avatar-item:hover {
-  transform: scale(1.08);
-}
-
-
-    /*  */
-
-  .chat-room-container {
+.chat-room-container {
   width: 100%;
-  max-width: 1100px;
+  max-width: 1200px;
   margin: 30px auto;
-  padding: 20px;
+  padding: 24px;
 }
 
 .chat-room-header {
@@ -254,31 +522,152 @@ body {
 }
 
 .chat-room-header h3 {
-  color: #102b46;
+  color: var(--gc-primary-dark);
   font-weight: 700;
 }
 
 .chat-room-header p {
-  color: #718096;
+  color: var(--gc-muted);
   font-size: 14px;
 }
 
+/* En-tête vert de ChatRoom */
+
+.chat-room-container > .d-flex:first-child {
+  padding: 18px 22px;
+  margin-bottom: 24px !important;
+  background: var(--gc-green);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(17, 108, 77, 0.12);
+}
+
+.chat-room-container > .d-flex:first-child h3 {
+  color: #ffffff;
+  font-size: 25px;
+  margin-bottom: 5px;
+}
+
+.chat-room-container > .d-flex:first-child p {
+  color: rgba(255, 255, 255, 0.88) !important;
+  font-size: 14px;
+}
+
+.chat-room-container > .d-flex:first-child .btn {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.75);
+  background: transparent;
+}
+
+.chat-room-container > .d-flex:first-child .btn:hover {
+  color: var(--gc-green-dark);
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+/* =====================================================
+   9. SÉLECTEUR D'ORGANISATION
+===================================================== */
+
+.chat-room-container select,
+.chat-room-container .form-select {
+  min-height: 43px;
+  border-radius: 8px;
+  border-color: var(--gc-border);
+  color: var(--gc-primary-dark);
+}
+
+.chat-room-container select:focus,
+.chat-room-container .form-select:focus {
+  border-color: var(--gc-green);
+  box-shadow: 0 0 0 3px rgba(22, 132, 95, 0.10);
+}
+
+/* =====================================================
+   10. NAVIGATION CHATROOM
+===================================================== */
+
+.chat-room-container .nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-bottom: 1px solid var(--gc-border);
+  margin-bottom: 24px !important;
+}
+
+.chat-room-container .nav-tabs .nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 13px 15px;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.chat-room-container .nav-tabs .nav-link:hover {
+  color: var(--gc-primary-dark);
+  background: #edf3f8;
+}
+
+.chat-room-container .nav-tabs .nav-link.active {
+  color: var(--gc-primary-dark);
+  background: transparent;
+  border: none;
+}
+
+.chat-room-container .nav-tabs .nav-link.active::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 10px;
+  right: 10px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--gc-primary);
+}
+
+/* =====================================================
+   11. COMPTEURS DE NOTIFICATIONS JAUNES
+===================================================== */
+
+.chat-room-container .nav-tabs .badge {
+  background: var(--gc-yellow) !important;
+  color: #473500 !important;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 21px;
+  padding: 5px 7px;
+  border-radius: 20px;
+}
+
+/* =====================================================
+   12. CARTES DE DISCUSSION ET DE SALON
+===================================================== */
+
 .chat-room-card {
   cursor: pointer;
-  border: 1px solid #e5eaf0;
+  border: 1px solid var(--gc-border);
+  border-radius: var(--gc-radius);
   transition: 0.2s ease;
 }
 
 .chat-room-card:hover {
-  border-color: #16845f;
+  border-color: var(--gc-green);
   transform: translateY(-2px);
+  box-shadow: var(--gc-shadow-hover);
 }
 
 .chat-room-icon {
   width: 45px;
   height: 45px;
   border-radius: 50%;
-  background: #eaf4ef;
+  background: var(--gc-green-light);
+  color: var(--gc-green);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -286,13 +675,396 @@ body {
 }
 
 .create-room-form h5 {
-  color: #102b46;
+  color: var(--gc-primary-dark);
   font-weight: 700;
 }
 
 .selected-room {
   padding: 12px;
   border-radius: 8px;
-  background: #edf7f1;
+  background: var(--gc-green-light);
+  color: var(--gc-green);
+}
+
+/* =====================================================
+   13. FORMULAIRES ET CHAMPS CHATROOM
+===================================================== */
+
+.chat-room-container .form-control {
+  border-radius: 8px;
+  border-color: var(--gc-border);
+  padding: 10px 12px;
+}
+
+.chat-room-container .form-control:focus {
+  border-color: var(--gc-green);
+  box-shadow: 0 0 0 3px rgba(22, 132, 95, 0.10);
+}
+
+/* =====================================================
+   14. ALERTES
+===================================================== */
+
+.alert {
+  border-radius: 9px;
+  border-width: 1px;
+  font-size: 14px;
+}
+
+.alert-success {
+  color: #176b4b;
+  background: var(--gc-green-light);
+  border-color: #c7e9d5;
+}
+
+.alert-info {
+  color: #245477;
+  background: #edf6fc;
+  border-color: #d0e5f4;
+}
+
+/* =====================================================
+   15. BADGES
+===================================================== */
+
+.badge {
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+
+.badge.bg-primary {
+  background: var(--gc-primary) !important;
+}
+
+.badge.bg-success {
+  background: var(--gc-green) !important;
+}
+
+/* =====================================================
+   16. MODALES
+===================================================== */
+
+.modal-content {
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(16, 43, 70, 0.15);
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--gc-border);
+}
+
+.modal-title {
+  color: var(--gc-primary-dark);
+  font-weight: 700;
+}
+
+.modal-footer {
+  border-top: 1px solid var(--gc-border);
+}
+
+/* =====================================================
+   17. SPINNER
+===================================================== */
+
+.spinner-border {
+  color: var(--gc-green);
+}
+
+/* =====================================================
+   18. RESPONSIVE TABLETTES
+===================================================== */
+
+@media (max-width: 768px) {
+  .chat-room-container {
+    margin: 15px auto;
+    padding: 15px;
+  }
+
+  .chat-room-container > .d-flex:first-child {
+    align-items: flex-start !important;
+  }
+
+  .chat-room-container .nav-tabs {
+    gap: 3px;
+  }
+
+  .chat-room-container .nav-tabs .nav-link {
+    padding: 10px 9px;
+    font-size: 12px;
+  }
+
+  .organization-home > .container {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .auth-card {
+    padding: 30px;
+  }
+}
+
+/* =====================================================
+   19. RESPONSIVE MOBILES
+===================================================== */
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 27px 21px;
+    margin: 20px auto;
+  }
+
+  .auth-heading h2 {
+    font-size: 22px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .avatar-gallery {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .avatar-item {
+    width: 58px;
+    height: 58px;
+  }
+
+  /* Navbar Organisation */
+
+  .organization-home > .border-bottom .container > div {
+    gap: 10px;
+  }
+
+  .organization-home .border-bottom h4 {
+    font-size: 19px;
+  }
+
+  .organization-home .border-bottom .text-muted {
+    font-size: 12px;
+  }
+
+  .organization-home .border-bottom .btn {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  /* Espace ChatRoom */
+
+  .chat-room-container {
+    padding: 12px;
+    margin: 10px auto;
+  }
+
+  .chat-room-container > .d-flex:first-child {
+    padding: 15px;
+  }
+
+  .chat-room-container > .d-flex:first-child h3 {
+    font-size: 21px;
+  }
+
+  .chat-room-container .nav-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+  }
+
+  .chat-room-container .nav-tabs .nav-link {
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 10px 8px;
+  }
+
+  .chat-room-container .card {
+    border-radius: 10px;
+  }
+}
+
+/* =====================================================
+   20. ACCESSIBILITÉ
+===================================================== */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(22, 132, 95, 0.25);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Icônes des actions Organisation */
+
+.organization-action-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eaf7f0;
   color: #16845f;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+
+.organization-action-icon i {
+  font-size: 23px;
+  line-height: 1;
+}
+
+
+/* =========================================
+   FOOTER GOCHAT
+========================================= */
+
+.gochat-footer {
+  width: 100%;
+  margin-top: auto;
+  padding: 42px 0 22px;
+  background: #102b46;
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+}
+
+/* Identité */
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.footer-brand-icon {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #173b5e;
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #ffffff;
+  border-radius: 10px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.footer-brand h5 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* Description */
+
+.footer-description {
+  max-width: 390px;
+  color: #c4d0dc;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* Titres */
+
+.footer-title {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 18px;
+}
+
+/* Liens */
+
+.footer-links {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.footer-links li {
+  margin-bottom: 11px;
+  color: #c4d0dc;
+  font-size: 13px;
+}
+
+.footer-links a {
+  color: #c4d0dc;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.footer-links a:hover {
+  color: #ffffff;
+}
+
+/* Séparation */
+
+.footer-divider {
+  border-color: rgba(255,255,255,0.15);
+  margin: 28px 0 20px;
+}
+
+/* Copyright */
+
+.footer-copyright,
+.footer-signature {
+  color: #aebdcb;
+  font-size: 12px;
+}
+
+.footer-signature strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Responsive */
+
+@media (max-width: 767px) {
+  .gochat-footer {
+    padding: 32px 0 20px;
+  }
+
+  .footer-divider {
+    margin: 22px 0 16px;
+  }
+
+  .footer-signature {
+    display: inline-block;
+    margin-top: 10px;
+  }
+}
+
+.chatroom-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--gc-background);
+}
+
+.chat-room-container {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 30px auto;
+  padding: 24px;
+}
+
+.chatroom-footer-wrapper {
+  width: 100%;
+  margin-top: 35px;
+  flex-shrink: 0;
 }

@@ -29,6 +29,17 @@ const conversationMemberSchema = new mongoose.Schema(
       required: true
     },
 
+    unreadCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+    },
+
+    hiddenAt: {
+    type: Date,
+    default: null,
+  },
+
     joinedAt: {
       type: Date,
       default: null

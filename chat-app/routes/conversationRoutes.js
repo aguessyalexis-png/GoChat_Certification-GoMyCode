@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 
+const User = require("../Models/User");
 const Conversation = require("../Models/Conversation");
 const ConversationMember = require("../Models/ConversationMember");
 const Organization = require("../Models/Organization");
@@ -214,6 +215,197 @@ router.post("/private/:userId", authMiddleware, async (req, res) => {
 });
 
 // =====================================================
+// 0.1 RÉCUPÉRER MES DISCUSSIONS PRIVÉES
+// GET /api/conversations/private/:organizationId
+// =====================================================
+
+router.get(
+  "/private/:organizationId",
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const { organizationId } = req.params;
+      const currentUserId = req.userId;
+
+      // 1. Vérifier l'identifiant de l'entreprise
+      if (!isValidId(organizationId)) {
+        return res.status(400).json({
+          message: "Identifiant de l'entreprise invalide."
+        });
+      }
+
+      // 2. Vérifier que l'entreprise existe et est active
+      const organization = await getActiveOrganization(organizationId);
+
+      if (!organization) {
+        return res.status(404).json({
+          message: "Entreprise introuvable ou inactive."
+        });
+      }
+
+      // 3. Vérifier l'appartenance de l'utilisateur
+      const membership = await checkOrganizationMembership(
+        organizationId,
+        currentUserId
+      );
+
+      if (!membership) {
+        return res.status(403).json({
+          message: "Vous n'avez pas accès à cette entreprise."
+        });
+      }
+
+      // 4. Récupérer les adhésions privées actives de l'utilisateur
+      const memberships = await ConversationMember.find({
+          userId: currentUserId,
+          status: "active",
+          hiddenAt: null
+        }).populate({
+        path: "conversationId",
+        match: {
+          organizationId,
+          scope: "private",
+          isActive: true
+        }
+      });
+
+      // 5. Écarter les conversations non correspondantes
+      // On conserve l'adhésion pour récupérer le compteur unreadCount.
+      const validMemberships = memberships.filter(
+        (item) => item.conversationId
+      );
+
+      const conversations = validMemberships.map(
+        (item) => item.conversationId
+      );
+
+      const conversationIds = conversations.map(
+        (conversation) => conversation._id
+      );
+
+      // 6. Récupérer les autres participants
+      const otherMembers = await ConversationMember.find({
+        conversationId: { $in: conversationIds },
+        userId: { $ne: currentUserId },
+        status: "active"
+      }).populate("userId", "name email avatar");
+
+      // 7. Associer chaque conversation à son interlocuteur
+      // et transmettre le nombre de messages non lus.
+      const conversationsWithParticipants = validMemberships.map(
+        (membership) => {
+          const conversation = membership.conversationId;
+
+          const otherMember = otherMembers.find(
+            (member) =>
+              member.conversationId.toString() ===
+              conversation._id.toString()
+          );
+
+          return {
+            ...conversation.toObject(),
+            unreadCount: membership.unreadCount || 0,
+            otherParticipant: otherMember?.userId || null
+          };
+        }
+      );
+
+      // 8. Retourner les résultats
+      return res.status(200).json({
+        message: "Discussions privées récupérées avec succès.",
+        total: conversationsWithParticipants.length,
+        conversations: conversationsWithParticipants
+      });
+
+    } catch (error) {
+      console.error(
+        "Erreur récupération discussions privées :",
+        error
+      );
+
+      return res.status(500).json({
+        message: "Impossible de récupérer les discussions privées."
+      });
+    }
+  }
+);
+
+// =====================================================
+// 0.2 MASQUER UNE DISCUSSION PRIVÉE POUR L'UTILISATEUR CONNECTÉ
+// DELETE /api/conversations/private/:conversationId
+// =====================================================
+
+router.delete(
+  "/private/:conversationId",
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const { conversationId } = req.params;
+      const currentUserId = req.userId;
+
+      if (!isValidId(conversationId)) {
+        return res.status(400).json({
+          message: "Identifiant de la discussion invalide."
+        });
+      }
+
+      // Vérifier que la discussion privée existe et est active
+      const conversation = await Conversation.findOne({
+        _id: conversationId,
+        scope: "private",
+        isActive: true
+      });
+
+      if (!conversation) {
+        return res.status(404).json({
+          message: "Discussion privée introuvable."
+        });
+      }
+
+      // Vérifier que l'utilisateur appartient toujours à l'entreprise
+      const organizationMembership = await checkOrganizationMembership(
+        conversation.organizationId,
+        currentUserId
+      );
+
+      if (!organizationMembership) {
+        return res.status(403).json({
+          message: "Vous n'avez pas accès à cette entreprise."
+        });
+      }
+
+      // Vérifier l'adhésion de l'utilisateur à cette discussion
+      const membership = await ConversationMember.findOne({
+        conversationId,
+        userId: currentUserId,
+        status: "active"
+      });
+
+      if (!membership) {
+        return res.status(404).json({
+          message: "Cette discussion n'est pas présente dans votre liste."
+        });
+      }
+
+      // Masquer uniquement la discussion de l'utilisateur connecté
+      membership.hiddenAt = new Date();
+      await membership.save();
+
+      return res.status(200).json({
+        message: "Discussion retirée de votre liste avec succès."
+      });
+
+    } catch (error) {
+      console.error("Erreur masquage discussion privée :", error);
+
+      return res.status(500).json({
+        message: "Impossible de retirer cette discussion."
+      });
+    }
+  }
+);
+
+// =====================================================
 // 1. CRÉER UN SALON AVEC SÉLECTION DES PARTICIPANTS
 // POST /api/conversations
 // =====================================================
@@ -424,6 +616,7 @@ router.post("/", authMiddleware, async (req, res) => {
     });
   }
 });
+
 // =====================================================
 // 2. RÉCUPÉRER LES SALONS DISPONIBLES
 // GET /api/conversations/available/:organizationId
@@ -560,7 +753,8 @@ router.get(
           conversation: membership.conversationId,
           role: membership.role,
           status: membership.status,
-          joinedAt: membership.joinedAt
+          joinedAt: membership.joinedAt,
+          unreadCount: membership.unreadCount || 0
         }));
 
       return res.status(200).json({
@@ -653,6 +847,7 @@ router.get(
     }
   }
 );
+
 // -----------------------------------------------------
 // 4.2 DEMANDES REÇUES POUR UN SALON PRÉCIS
 // GET /api/conversations/:conversationId/requests
@@ -924,6 +1119,7 @@ router.get("/:conversationId/members", authMiddleware, async (req, res) => {
     });
   }
 });
+
 // =====================================================
 // 6. REJOINDRE UN SALON
 // POST /api/conversations/:conversationId/join
@@ -1024,6 +1220,72 @@ router.post(
         });
       }
 
+
+    /* ==========================================
+      NOTIFIER LES ADMINISTRATEURS DU SALON
+    ========================================== */
+
+    if (newStatus === "pending") {
+      try {
+        const io = req.app.get("io");
+
+        if (io) {
+          // Récupérer les administrateurs de l'organisation
+          const organizationAdmins = await OrganizationMember.find({
+            organizationId: conversation.organizationId,
+            role: "admin",
+            status: "active"
+          }).select("userId");
+
+          // Récupérer les administrateurs du salon
+          const conversationAdmins = await ConversationMember.find({
+            conversationId,
+            role: "admin",
+            status: "active"
+          }).select("userId");
+
+          // Regrouper les destinataires sans doublons
+          const adminIds = [
+            ...new Set([
+              ...organizationAdmins.map((item) => String(item.userId)),
+              ...conversationAdmins.map((item) => String(item.userId))
+            ])
+          ];
+
+          // Récupérer les informations du demandeur
+          const requester = await User.findById(req.userId)
+            .select("_id name email avatar");
+
+          // Envoyer la notification
+          for (const adminId of adminIds) {
+            io.to(`user:${adminId}`).emit(
+              "conversation:request:new",
+              {
+                organizationId: String(conversation.organizationId),
+                organizationName: organization.name,
+                conversationId: String(conversationId),
+                conversationTitle: conversation.title,
+                requestId: String(membership._id),
+                requester: requester
+                  ? {
+                      _id: requester._id,
+                      name: requester.name,
+                      email: requester.email,
+                      avatar: requester.avatar
+                    }
+                  : null
+              }
+            );
+          }
+        }
+      } catch (notificationError) {
+        console.error(
+          "Erreur notification demande salon :",
+          notificationError
+        );
+      }
+    }
+    
       return res.status(200).json({
         message:
           newStatus === "active"
@@ -1142,6 +1404,63 @@ router.delete(
 
       return res.status(500).json({
         message: "Impossible de quitter ce salon."
+      });
+    }
+  }
+);
+
+// =====================================================
+// 8 SUPPRIMER UN SALON PAR SON CRÉATEUR
+// DELETE /api/conversations/:conversationId
+// =====================================================
+
+router.delete(
+  "/:conversationId",
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const { conversationId } = req.params;
+      const currentUserId = req.userId;
+
+      if (!isValidId(conversationId)) {
+        return res.status(400).json({
+          message: "Identifiant du salon invalide."
+        });
+      }
+
+      // Vérifier que le salon existe et qu'il est actif
+      const conversation = await Conversation.findOne({
+        _id: conversationId,
+        scope: { $in: ["organization", "group"] },
+        isActive: true
+      });
+
+      if (!conversation) {
+        return res.status(404).json({
+          message: "Salon introuvable ou déjà supprimé."
+        });
+      }
+
+      // Vérifier strictement l'identité du créateur
+      if (String(conversation.createdBy) !== String(currentUserId)) {
+        return res.status(403).json({
+          message: "Seul le créateur de ce salon peut le supprimer."
+        });
+      }
+
+      // Suppression logique : conserver les messages et l'historique
+      conversation.isActive = false;
+      await conversation.save();
+
+      return res.status(200).json({
+        message: "Salon supprimé avec succès."
+      });
+
+    } catch (error) {
+      console.error("Erreur suppression salon :", error);
+
+      return res.status(500).json({
+        message: "Impossible de supprimer ce salon."
       });
     }
   }

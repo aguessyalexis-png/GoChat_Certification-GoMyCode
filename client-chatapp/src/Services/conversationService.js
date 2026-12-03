@@ -151,3 +151,58 @@ export const respondToConversationRequest = (
     }
   );
 };
+
+// ==========================================
+// MESSAGERIES PRIVEE ET DE GROUPE
+// ==========================================
+
+// Envoyer un message
+export const sendMessage = (conversationId, messageData) => {
+  return apiRequest(`/messages/${conversationId}`, {
+    method: "POST",
+    body: JSON.stringify(messageData),
+  });
+};
+
+// Récupérer l'historique
+export const getConversationMessages = (conversationId) => {
+  return apiRequest(`/messages/${conversationId}`);
+};
+
+
+// Rechercher un collaborateur
+export const searchOrganizationMembers = (organizationId, query) => {
+  return apiRequest(
+    `/search/members/${organizationId}?q=${encodeURIComponent(query)}`
+  );
+};
+
+// Rechercher un groupe
+export const searchGroups = (organizationId, query) => {
+  return apiRequest(
+    `/search/groups/${organizationId}?q=${encodeURIComponent(query)}`
+  );
+};
+
+//Chargement de l'historique des messages privés
+export const getMyPrivateConversations = (organizationId) => {
+  return apiRequest(`/conversations/private/${organizationId}`);
+};
+
+// ==========================================
+// SUPPRESSION DES CONVERSATIONS
+// ==========================================
+
+// Masquer une discussion privée uniquement pour l'utilisateur connecté
+export const deletePrivateConversation = (conversationId) => {
+  return apiRequest(`/conversations/private/${conversationId}`, {
+    method: "DELETE",
+  });
+};
+
+// Supprimer un salon en tant que créateur
+export const deleteConversation = (conversationId) => {
+  return apiRequest(`/conversations/${conversationId}`, {
+    method: "DELETE",
+  });
+};

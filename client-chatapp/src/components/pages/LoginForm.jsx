@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "react-bootstrap/Button";
@@ -5,6 +6,8 @@ import Form from "react-bootstrap/Form";
 import Spinner from "react-bootstrap/Spinner";
 
 import { loginUser } from "../../Services/authService";
+
+
 
 function LoginForm() {
   const location = useLocation();
@@ -46,9 +49,10 @@ function LoginForm() {
 
       // Rediriger vers l'accueil des organisations
       navigate("/organizations", { replace: true });
+
     } catch (err) {
       setError(
-        err.message || "Échec de la connexion. Vérifiez vos identifiants.",
+        err.message || "Échec de la connexion. Vérifiez vos identifiants."
       );
     } finally {
       setLoading(false);
@@ -57,22 +61,34 @@ function LoginForm() {
 
   return (
     <div className="auth-card">
+
       {/* En-tête */}
       <div className="auth-heading">
         <div className="brand-icon">G</div>
 
         <h2>Bienvenue sur GoChat</h2>
 
-        <p>Connectez-vous pour retrouver votre espace de travail.</p>
+        <p>
+          Connectez-vous pour retrouver votre espace de travail.
+        </p>
       </div>
 
       {/* Messages */}
-      {success && <div className="alert-message success">{success}</div>}
+      {success && (
+        <div className="alert-message success">
+          {success}
+        </div>
+      )}
 
-      {error && <div className="alert-message error">{error}</div>}
+      {error && (
+        <div className="alert-message error">
+          {error}
+        </div>
+      )}
 
       {/* Formulaire */}
       <Form onSubmit={handleSubmit}>
+
         <Form.Group className="mb-3">
           <Form.Label>Adresse email</Form.Label>
 
@@ -87,7 +103,7 @@ function LoginForm() {
           />
         </Form.Group>
 
-        <Form.Group className="mb-4">
+        <Form.Group className="mb-2">
           <Form.Label>Mot de passe</Form.Label>
 
           <Form.Control
@@ -101,7 +117,18 @@ function LoginForm() {
           />
         </Form.Group>
 
-        <Button type="submit" className="auth-button w-100" disabled={loading}>
+        {/* Récupération du mot de passe */}
+        <div className="forgot-password-link">
+          <Link to="/forgot-password">
+            Mot de passe oublié ?
+          </Link>
+        </div>
+
+        <Button
+          type="submit"
+          className="auth-button w-100"
+          disabled={loading}
+        >
           {loading ? (
             <>
               <Spinner animation="border" size="sm" className="me-2" />
@@ -111,6 +138,7 @@ function LoginForm() {
             "Se connecter"
           )}
         </Button>
+
       </Form>
 
       {/* Pied de page */}
@@ -118,6 +146,7 @@ function LoginForm() {
         Vous n'avez pas encore de compte ?{" "}
         <Link to="/register">Créer un compte</Link>
       </div>
+
     </div>
   );
 }
